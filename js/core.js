@@ -57,9 +57,6 @@ function playSoundEffect(effect) {
     }
 }
 
-/* =========================================================
-   التنقل بين الشاشات
-========================================================= */
 function openGame(screenId) {
     playSoundEffect('click');
     stopAllActiveLoops();
@@ -67,50 +64,52 @@ function openGame(screenId) {
     document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
     document.getElementById(screenId).classList.add('active');
     document.getElementById('homeBtn').classList.remove('hidden');
-    document.getElementById('restartGameBtn').classList.remove('hidden');
     currentActiveGameId = screenId;
 
     if (screenId === 'fruitScreen' && typeof updateFruitBestUI === 'function') updateFruitBestUI();
     if (screenId === 'memoryScreen' && typeof updateMemoryBestUI === 'function') updateMemoryBestUI();
 }
 
-function goHome() {
-    playSoundEffect('click');
-    stopAllActiveLoops();
-    stopFireworks();
-
-    const modal = document.getElementById('celebrationModal');
-    if (modal) modal.classList.add('hidden');
-
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById('homeScreen').classList.add('active');
-    document.getElementById('homeBtn').classList.add('hidden');
-    document.getElementById('restartGameBtn').classList.add('hidden');
-    currentActiveGameId = null;
-}
-
-function restartActiveGame() {
-    if (!currentActiveGameId) return;
-    playSoundEffect('click');
-    stopAllActiveLoops();
-    stopFireworks();
-
-    const modal = document.getElementById('celebrationModal');
-    if (modal) modal.classList.add('hidden');
-
-    const activeScreen = document.getElementById(currentActiveGameId);
-    activeScreen.querySelectorAll('.panel').forEach((panel, idx) => {
-        if (idx === 0) panel.classList.remove('hidden');
-        else panel.classList.add('hidden');
-    });
-}
-
-
 function stopAllActiveLoops() {
     if (typeof hockeyStopLoop === 'function') hockeyStopLoop();
     if (typeof fruitStopLoop === 'function') fruitStopLoop();
     if (typeof bombClearTimer === 'function') bombClearTimer();
+    if (typeof milClearTimer === 'function') milClearTimer();
+    stopFireworks();
+
+    // تصفير جميع العدادات النشطة في المتصفح فوراً
+    let highestId = window.setTimeout(() => {}, 0);
+    for (let i = 0; i <= highestId; i++) {
+        window.clearInterval(i);
+        window.clearTimeout(i);
+    }
 }
+
+function goHome() {
+    playSoundEffect('click');
+    stopAllActiveLoops();
+
+    if (currentActiveGameId) {
+        const activeScreen = document.getElementById(currentActiveGameId);
+        if (activeScreen) {
+            activeScreen.querySelectorAll('.panel').forEach((panel, idx) => {
+                if (idx === 0) panel.classList.remove('hidden');
+                else panel.classList.add('hidden');
+            });
+        }
+    }
+
+    const modal1 = document.getElementById('celebrationModal');
+    const modal2 = document.getElementById('celebrationOverlay');
+    if (modal1) modal1.classList.add('hidden');
+    if (modal2) modal2.classList.add('hidden');
+
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('homeScreen').classList.add('active');
+    document.getElementById('homeBtn').classList.add('hidden');
+    currentActiveGameId = null;
+}
+
 /* =========================================================
    🎆 مهرجان الاحتفال والشماريخ والألعاب النارية
 ========================================================= */
@@ -141,36 +140,17 @@ function triggerCelebration(winnerName, standingsArray = []) {
 
 function replayCurrentGame() {
     playSoundEffect('click');
-    stopFireworks();
+    stopAllActiveLoops();
     document.getElementById('celebrationModal').classList.add('hidden');
 
-    if (currentActiveGameId === 'baraScreen') {
-        document.getElementById('baraRoundSummary').classList.add('hidden');
-        document.getElementById('baraSetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'hockeyScreen') {
-        document.getElementById('hockeyPlay').classList.add('hidden');
-        document.getElementById('hockeySetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'xoScreen') {
-        document.getElementById('xoPlay').classList.add('hidden');
-        document.getElementById('xoSetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'snakeScreen') {
-        document.getElementById('snakePlay').classList.add('hidden');
-        document.getElementById('snakeSetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'fruitScreen') {
-        document.getElementById('fruitPlay').classList.add('hidden');
-        document.getElementById('fruitSetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'wheelScreen') {
-        document.getElementById('wheelPlay').classList.add('hidden');
-        document.getElementById('wheelSetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'bombScreen') {
-        document.getElementById('bombPlay').classList.add('hidden');
-        document.getElementById('bombSetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'memoryScreen') {
-        document.getElementById('memoryPlay').classList.add('hidden');
-        document.getElementById('memorySetup').classList.remove('hidden');
-    } else if (currentActiveGameId === 'busScreen') {
-        document.getElementById('busPlay').classList.add('hidden');
-        document.getElementById('busSetup').classList.remove('hidden');
+    if (currentActiveGameId) {
+        const activeScreen = document.getElementById(currentActiveGameId);
+        if (activeScreen) {
+            activeScreen.querySelectorAll('.panel').forEach((panel, idx) => {
+                if (idx === 0) panel.classList.remove('hidden');
+                else panel.classList.add('hidden');
+            });
+        }
     }
 }
 
