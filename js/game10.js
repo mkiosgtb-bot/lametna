@@ -760,27 +760,29 @@ const MIL_QUESTIONS = [
 ];
 
 
-let milPlayers = [];
+let milPlayers = new Array();
 let milTotalRounds = 3;
 let milCurrentRound = 1;
 let milTurnIdx = 0;
-let milUsedQuestions = [];
+let milUsedQuestions = new Array();
 let milTimerInterval = null;
+let milNextTurnTimeout = null;
 let milTimeLeft = 15;
 let milCurrentCorrectText = "";
 let milAnswered = false;
+
 function milAddPlayer() {
     const input = document.getElementById('milPlayerInput');
     const name = input.value.trim();
     if (!name || milPlayers.some(p => p.name === name)) return;
-    playSoundEffect('click');
-    milPlayers.push({ name, score: 0, usedFifty: false });
+    if (typeof playSoundEffect === 'function') playSoundEffect('click');
+    milPlayers.push({ name: name, score: 0, usedFifty: false });
     input.value = '';
     milRenderSetupList();
 }
 
 function milRemovePlayer(idx) {
-    playSoundEffect('click');
+    if (typeof playSoundEffect === 'function') playSoundEffect('click');
     milPlayers.splice(idx, 1);
     milRenderSetupList();
 }
@@ -792,7 +794,7 @@ function milRenderSetupList() {
 }
 
 function milSelectRounds(num, btn) {
-    playSoundEffect('click');
+    if (typeof playSoundEffect === 'function') playSoundEffect('click');
     milTotalRounds = num;
     btn.parentElement.querySelectorAll('.choice-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
@@ -803,14 +805,14 @@ function milStartGame() {
         alert('أضف متسابقين على الأقل عشان تبدأ المسابقة!');
         return;
     }
-    playSoundEffect('click');
+    if (typeof playSoundEffect === 'function') playSoundEffect('click');
     milPlayers.forEach(p => {
         p.score = 0;
         p.usedFifty = false;
     });
     milCurrentRound = 1;
     milTurnIdx = 0;
-    milUsedQuestions = [];
+    milUsedQuestions = new Array();
 
     document.getElementById('milSetup').classList.add('hidden');
     document.getElementById('milPlay').classList.remove('hidden');
@@ -818,29 +820,26 @@ function milStartGame() {
     milLoadTurn();
 }
 
-let milNextTurnTimeout = null;
-
 function milClearTimer() {
-    if (milTimerInterval) {
+    if (milTimerInterval !== null) {
         clearInterval(milTimerInterval);
         milTimerInterval = null;
     }
-    if (milNextTurnTimeout) {
+    if (milNextTurnTimeout !== null) {
         clearTimeout(milNextTurnTimeout);
         milNextTurnTimeout = null;
     }
-    milAnswered = true;
 }
 
-
 function milLoadTurn() {
+    milClearTimer();
+
     if (milTurnIdx >= milPlayers.length) {
         milTurnIdx = 0;
         milCurrentRound++;
     }
 
     if (milCurrentRound > milTotalRounds) {
-        milClearTimer();
         const standings = [...milPlayers]
             .sort((a, b) => b.score - a.score)
             .map(p => ({ name: p.name, score: p.score }));
@@ -850,6 +849,7 @@ function milLoadTurn() {
 
     const player = milPlayers[milTurnIdx];
     milAnswered = false;
+
     document.getElementById('milCurrentPlayerName').textContent = player.name;
     document.getElementById('milCurrentRound').textContent = milCurrentRound;
     document.getElementById('milTotalRounds').textContent = milTotalRounds;
@@ -870,7 +870,7 @@ function milLoadTurn() {
 
     let available = MIL_QUESTIONS.filter((_, i) => !milUsedQuestions.includes(i));
     if (available.length === 0) {
-        milUsedQuestions = [];
+        milUsedQuestions = new Array();
         available = [...MIL_QUESTIONS];
     }
     const randQ = available[Math.floor(Math.random() * available.length)];
@@ -885,19 +885,24 @@ function milLoadTurn() {
 
     shuffledOptions.forEach(optText => {
         const btn = document.createElement('button');
+        btn.type = 'button';
         btn.textContent = optText;
-        btn.onclick = () => milCheckAnswer(optText, btn);
+        btn.addEventListener('click', function () {
+            milCheckAnswer(optText, btn);
+        });
         grid.appendChild(btn);
     });
 
     milTimeLeft = 15;
     document.getElementById('milTimer').textContent = milTimeLeft;
-    milClearTimer();
 
     milTimerInterval = setInterval(() => {
         milTimeLeft--;
-        document.getElementById('milTimer').textContent = milTimeLeft;
-        playSoundEffect('tick');
+        if (milTimeLeft >= 0) {
+            document.getElementById('milTimer').textContent = milTimeLeft;
+        }
+        if (typeof playSoundEffect === 'function') playSoundEffect('tick');
+
         if (milTimeLeft <= 0) {
             milClearTimer();
             milHandleTimeout();
@@ -907,9 +912,9 @@ function milLoadTurn() {
 
 function milUseFiftyFifty() {
     const player = milPlayers[milTurnIdx];
-    if (player.usedFifty || milAnswered) return;
+    if (!player || player.usedFifty || milAnswered) return;
 
-    playSoundEffect('click');
+    if (typeof playSoundEffect === 'function') playSoundEffect('click');
     player.usedFifty = true;
 
     const fiftyBtn = document.getElementById('milFiftyBtn');
@@ -939,18 +944,20 @@ function milCheckAnswer(chosenText, clickedBtn) {
 
     allBtns.forEach(b => {
         b.disabled = true;
-        if (b.textContent === milCurrentCorrectText) b.style.background = '#10b981';
+        if (b.textContent === milCurrentCorrectText) {
+            b.style.background = '#10b981';
+        }
     });
 
     if (chosenText === milCurrentCorrectText) {
         player.score += 100;
-        playSoundEffect('success');
+        if (typeof playSoundEffect === 'function') playSoundEffect('success');
         feedback.textContent = `✅ إجابة صحيحة يا ${player.name}! (+100 نقطة)`;
         feedback.style.borderColor = '#10b981';
         feedback.style.color = '#6ee7b7';
     } else {
         clickedBtn.style.background = '#ef4444';
-        playSoundEffect('error');
+        if (typeof playSoundEffect === 'function') playSoundEffect('error');
         feedback.textContent = `❌ إجابة خاطئة! الإجابة الصح هي: ${milCurrentCorrectText}`;
         feedback.style.borderColor = '#ef4444';
         feedback.style.color = '#fca5a5';
@@ -959,7 +966,7 @@ function milCheckAnswer(chosenText, clickedBtn) {
     feedback.classList.remove('hidden');
     milUpdateScoreboard();
 
-    setTimeout(() => {
+    milNextTurnTimeout = setTimeout(() => {
         milTurnIdx++;
         milLoadTurn();
     }, 1800);
@@ -968,12 +975,14 @@ function milCheckAnswer(chosenText, clickedBtn) {
 function milHandleTimeout() {
     if (milAnswered) return;
     milAnswered = true;
-    playSoundEffect('error');
+    if (typeof playSoundEffect === 'function') playSoundEffect('error');
 
     const feedback = document.getElementById('milFeedback');
     document.querySelectorAll('#milOptionsGrid button').forEach(b => {
         b.disabled = true;
-        if (b.textContent === milCurrentCorrectText) b.style.background = '#10b981';
+        if (b.textContent === milCurrentCorrectText) {
+            b.style.background = '#10b981';
+        }
     });
 
     feedback.textContent = `⏱️ انتهى الوقت! الإجابة الصح هي: ${milCurrentCorrectText}`;
@@ -981,7 +990,7 @@ function milHandleTimeout() {
     feedback.style.color = '#fca5a5';
     feedback.classList.remove('hidden');
 
-    setTimeout(() => {
+    milNextTurnTimeout = setTimeout(() => {
         milTurnIdx++;
         milLoadTurn();
     }, 1800);
@@ -995,51 +1004,4 @@ function milUpdateScoreboard() {
             <span>${p.score} نقطة</span>
         </div>`
     ).join('');
-}
-/* =========================================================
-   إجبار إيقاف جميع العدادات والتايمرات في الصفحة فوراً
-========================================================= */
-function forceKillAllTimers() {
-    if (typeof hockeyStopLoop === 'function') hockeyStopLoop();
-    if (typeof fruitStopLoop === 'function') fruitStopLoop();
-    if (typeof bombClearTimer === 'function') bombClearTimer();
-    if (typeof milClearTimer === 'function') milClearTimer();
-    if (typeof stopFireworks === 'function') stopFireworks();
-
-    // تصفير جميع الـ Intervals والـ Timeouts النشطة في المتصفح
-    let highestId = window.setTimeout(() => {}, 0);
-    for (let i = 0; i <= highestId; i++) {
-        window.clearInterval(i);
-        window.clearTimeout(i);
-    }
-}
-
-function goHome() {
-    playSoundEffect('click');
-    forceKillAllTimers();
-
-    const modal = document.getElementById('celebrationModal');
-    if (modal) modal.classList.add('hidden');
-
-    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-    document.getElementById('homeScreen').classList.add('active');
-    document.getElementById('homeBtn').classList.add('hidden');
-    const restartBtn = document.getElementById('restartGameBtn');
-    if (restartBtn) restartBtn.classList.add('hidden');
-    currentActiveGameId = null;
-}
-
-function restartActiveGame() {
-    if (!currentActiveGameId) return;
-    playSoundEffect('click');
-    forceKillAllTimers();
-
-    const modal = document.getElementById('celebrationModal');
-    if (modal) modal.classList.add('hidden');
-
-    const activeScreen = document.getElementById(currentActiveGameId);
-    activeScreen.querySelectorAll('.panel').forEach((panel, idx) => {
-        if (idx === 0) panel.classList.remove('hidden');
-        else panel.classList.add('hidden');
-    });
 }
