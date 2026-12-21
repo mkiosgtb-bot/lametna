@@ -1,0 +1,370 @@
+/* =========================================================
+   ملف css/online.css - تنسيقات قسم الألعاب الأونلاين
+========================================================= */
+
+.online-tag {
+    font-size: 0.9rem;
+    background: #10b981;
+    color: #0f172a;
+    padding: 2px 10px;
+    border-radius: 10px;
+    vertical-align: middle;
+    margin-right: 6px;
+}
+
+.btn-offline-nav {
+    background: #334155;
+    color: #fff;
+    padding: 8px 14px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.btn-offline-nav:hover {
+    background: #475569;
+}
+
+.live-status-pill {
+    display: inline-block;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(16, 185, 129, 0.4);
+    color: #6ee7b7;
+    padding: 5px 16px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+
+/* كروت الألعاب الأونلاين */
+.online-card {
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+}
+
+.online-card:hover:not(.coming-soon) {
+    border-color: #10b981;
+    box-shadow: 0 12px 28px rgba(16, 185, 129, 0.25);
+}
+
+.online-badge {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+    border: 1px solid #10b981;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+
+.online-badge.soon {
+    background: rgba(148, 163, 184, 0.15);
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.3);
+}
+
+.coming-soon {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* شاشة إنشاء ودخول الغرفة */
+.qr-mode-split {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-top: 15px;
+}
+
+.qr-box-option {
+    background: var(--bg-dark);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 14px;
+    padding: 18px;
+}
+
+.qr-box-option h4 {
+    color: var(--accent);
+    margin-bottom: 8px;
+    font-size: 1.15rem;
+}
+
+#qrJoinCodeInput {
+    text-align: center;
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    font-weight: 900;
+    font-size: 1.2rem;
+}
+
+.qr-divider {
+    text-align: center;
+    font-weight: 900;
+    color: var(--text-muted);
+}
+
+/* كود الغرفة في اللوبي */
+.qr-code-display {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 2px dashed var(--accent);
+    border-radius: 16px;
+    padding: 14px 35px;
+    margin: 10px auto;
+    cursor: pointer;
+    transition: transform 0.2s;
+}
+
+.qr-code-display:hover {
+    transform: scale(1.04);
+}
+
+.qr-code-display span {
+    font-size: 2.4rem;
+    font-weight: 900;
+    letter-spacing: 6px;
+    color: #fbbf24;
+}
+
+.qr-code-display small {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    margin-top: 4px;
+}
+
+/* شريط التايمر وخيارات الأسئلة */
+.qr-progress-track {
+    width: 100%;
+    height: 10px;
+    background: var(--bg-dark);
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 15px;
+}
+
+.qr-progress-fill {
+    width: 100%;
+    height: 100%;
+    background: var(--success);
+    transition: width 0.1s linear, background 0.3s;
+}
+
+.qr-q-box {
+    min-height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-opt-btn {
+    transition: all 0.2s !important;
+    font-weight: 800;
+}
+
+.qr-opt-btn.correct-ans {
+    background: var(--success) !important;
+    border-color: #6ee7b7 !important;
+    color: #fff !important;
+}
+
+.qr-opt-btn.wrong-ans {
+    background: var(--danger) !important;
+    border-color: #fca5a5 !important;
+    color: #fff !important;
+}
+/* =========================================================
+   تنسيقات لعبة سباق العربيات المباشر (game17.js)
+========================================================= */
+.cr-race-tracker {
+    background: var(--bg-dark);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 10px 14px;
+    margin-bottom: 12px;
+}
+
+.cr-track-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.cr-track-bar {
+    position: relative;
+    height: 12px;
+    background: #334155;
+    border-radius: 10px;
+    margin: 0 10px;
+}
+
+.cr-marker {
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.2rem;
+    transition: left 0.15s linear;
+}
+
+.cr-countdown {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 5rem;
+    font-weight: 900;
+    color: #fbbf24;
+    text-shadow: 0 0 25px rgba(251, 191, 36, 0.9);
+    z-index: 20;
+    pointer-events: none;
+}
+
+#crCanvas {
+    background: #1e293b;
+    border: 3px solid #38bdf8;
+    border-radius: 16px;
+    max-width: 100%;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.cr-mobile-controls {
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+    margin-top: 12px;
+    user-select: none;
+}
+
+.cr-ctrl-btn {
+    flex: 1;
+    max-width: 170px;
+    height: 58px;
+    font-size: 1.25rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #0284c7, #0369a1);
+    border: 2px solid #38bdf8;
+    border-radius: 14px;
+    color: white;
+    touch-action: manipulation;
+}
+
+.cr-ctrl-btn:active {
+    transform: scale(0.94);
+    background: #38bdf8;
+    color: #0f172a;
+}
+/* =========================================================
+   تنسيقات لعبة بلياردو 8-Ball أونلاين (game18.js)
+========================================================= */
+.pl-table-area {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin: 0 auto;
+    user-select: none;
+    touch-action: none;
+}
+
+#plCanvas {
+    background: #065f46;
+    border: 10px solid #78350f;
+    border-radius: 18px;
+    max-width: 82%;
+    box-shadow: inset 0 0 25px rgba(0, 0, 0, 0.6), 0 10px 25px rgba(0, 0, 0, 0.5);
+    cursor: crosshair;
+}
+
+.pl-power-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    background: var(--bg-dark);
+    padding: 10px 6px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+#plPowerSlider {
+    writing-mode: vertical-lr;
+    direction: rtl;
+    height: 220px;
+    width: 24px;
+    accent-color: #f59e0b;
+    cursor: pointer;
+}
+/* =========================================================
+   تنسيقات لعبة لودو كينج أونلاين (game19.js)
+========================================================= */
+.ld-players-bar {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.ld-p-badge {
+    background: var(--bg-dark);
+    padding: 6px 12px;
+    border-radius: 10px;
+    font-weight: 800;
+    font-size: 0.9rem;
+    display: flex;
+    justify-content: space-between;
+    border: 2px solid transparent;
+    opacity: 0.65;
+    transition: all 0.2s;
+}
+
+.ld-p-badge.active-turn {
+    opacity: 1;
+    transform: scale(1.03);
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.35);
+}
+
+.ld-board-wrapper {
+    width: 100%;
+    max-width: 420px;
+    margin: 0 auto 12px;
+}
+
+#ldCanvas {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 14px;
+    border: 3px solid #f59e0b;
+    background: #ffffff;
+    cursor: pointer;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+}
+
+.ld-controls-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--bg-dark);
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ld-dice-box {
+    font-size: 2.8rem;
+    min-width: 55px;
+    text-align: center;
+    transition: transform 0.2s;
+}
+
+.ld-dice-box.rolling {
+    animation: spinDice 0.35s infinite linear;
+}
