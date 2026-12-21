@@ -18,6 +18,7 @@ let qrTimerInterval = null;
 let qrQuestionStartTime = 0;
 let qrHasAnswered = false;
 let qrGameStarted = false;
+let qrGameFinished = false;
 
 const QR_TOTAL_QUESTIONS = 20;
 const QR_QUESTION_SECONDS = 10;
@@ -239,16 +240,16 @@ function qrGuestHandleData(data) {
     } else if (data.type === 'REVEAL_ANSWER') {
         qrPlayers = data.players;
         qrRevealCorrectOption(data.correctText);
-       } else if (data.type === 'GAME_OVER') {
+    } else if (data.type === 'GAME_OVER') {
         qrGameFinished = true;
         const finalStandings = data.standings || [];
         if (typeof triggerCelebration === 'function' && finalStandings.length > 0) {
             triggerCelebration(finalStandings[0].name, finalStandings);
         }
-        setTimeout(() => qrCleanup(), 1500);
+        setTimeout(() => qrCleanup(), 2000);
     }
-
 }
+
 
 function qrBroadcast(payload) {
     qrConnections.forEach(c => {
@@ -414,6 +415,8 @@ async function qrHostStartGame() {
 
     qrQuestionsList = generated;
     qrGameStarted = true;
+        qrGameFinished = false;
+
     qrCurrentIdx = 0;
 
     qrHostSendNextQuestion();
@@ -422,20 +425,19 @@ function qrHostSendNextQuestion() {
     if (qrCurrentIdx >= qrQuestionsList.length) {
         qrGameFinished = true;
 
-        // تجهيز الترتيب النهائي بالأسماء والنقط الحقيقية لكل اللاعبين
         const finalStandings = Object.values(qrPlayers)
             .sort((a, b) => b.score - a.score)
             .map(p => ({ name: p.name, score: p.score }));
 
-        // إرسال الترتيب الجاهز لكل الموبايلات المتصلة
+        // إرسال الترتيب الفعلي لكل الموبايلات أولاً
         qrBroadcast({ type: 'GAME_OVER', standings: finalStandings });
 
-        // عرض شاشة الفوز والشماريخ عند الهوست
+        // عرض الشماريخ والترتيب الفعلي عند الهوست
         if (typeof triggerCelebration === 'function' && finalStandings.length > 0) {
             triggerCelebration(finalStandings[0].name, finalStandings);
         }
 
-        // تأخير قفل الاتصال ثانيتين لضمان وصول الشاشة لكل الموبايلات
+        // تأخير قفل الاتصال ثانيتين لضمان وصول الرسالة للموبايلات
         setTimeout(() => {
             qrCleanup();
         }, 2000);
@@ -455,6 +457,7 @@ function qrHostSendNextQuestion() {
 
     qrRenderQuestionScreen(qrCurrentIdx, safeQuestion);
 }
+
 
 
 function qrRenderQuestionScreen(qIndex, qObj) {
