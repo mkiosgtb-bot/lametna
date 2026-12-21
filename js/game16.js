@@ -278,62 +278,75 @@ function qrUpdateLobbyUI() {
 // =========================================================
 // 4. توليد 20 سؤال بالذكاء الاصطناعي مع نظام حماية من التأخير
 // =========================================================
+async function qrFetchSingleBatch(topic, count, apiKey, batchSeed) {
+    const promptText = `ألف ${count} أسئلة مسابقات قصيرة وممتعة باللغة العربية في مجال (${topic}). لكل سؤال 4 اختيارات وإجابة واحدة صحيحة. أرجع النتيجة بصيغة JSON Array فقط بدون أي كلام إضافي بهذا الشكل: [{"q":"نص السؤال","options":["اختيار1","اختيار2","اختيار3","اختيار4"],"answer":0}] حيث answer رقم الاختيار الصحيح (0 أو 1 أو 2 أو 3). رقم عشوائي: ${batchSeed}`;
+
+      const response = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+            model: "openai",
+            messages: [
+                { role: "system", content: "أنت صانع أسئلة مسابقات عربي. أرجع مصفوفة JSON فقط بدون أي شرح أو مقدمات." },
+                { role: "user", content: promptText }
+            ],
+            temperature: 0.9,
+            seed: batchSeed
+        })
+    });
+
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const data = await response.json();
+    const rawContent = data.choices[0].message.content || "";
+
+    // استخراج مصفوفة JSON سواء رجعت مباشرة أو جوه نص
+    const jsonMatch = rawContent.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) throw new Error("No JSON array found");
+
+    const parsed = JSON.parse(jsonMatch[0]);
+    if (!Array.isArray(parsed)) throw new Error("Not an array");
+
+    return parsed.map(item => {
+        const opts = Array.isArray(item.options) && item.options.length === 4 ? item.options : ["نعم", "لا", "ربما", "غير ذلك"];
+        const ansIdx = (typeof item.answer === 'number' && item.answer >= 0 && item.answer < 4) ? item.answer : 0;
+        const correctText = opts[ansIdx];
+        const shuffledOpts = [...opts].sort(() => Math.random() - 0.5);
+        return {
+            q: item.q,
+            options: shuffledOpts,
+            correctText: correctText
+        };
+    });
+}
+
 async function qrFetchAIQuestions(topic) {
-    // ⬇️ حط مفتاحك الجديد بين علامتين التنصيص دول ⬇️
-    const apiKey = "اكتب_مفتاحك_هنا";
+    // ⬇️ حط مفتاحك الجديد هنا ⬇️
+    const apiKey = "sk_5hGaXvkkhEeqG3QHqsU8uPyvy6sVM9oe";
 
-    const seed = Math.floor(Math.random() * 999999);
-    const promptText = `ألف 20 سؤال مسابقات ممتع وسريع باللغة العربية في مجال (${topic}). يجب أن يكون لكل سؤال 4 اختيارات وإجابة واحدة صحيحة. أرجع النتيجة بصيغة JSON Object يحتوي على مصفوفة باسم questions بهذا الشكل بالظبط: {"questions": [{"q":"نص السؤال","options":["اختيار1","اختيار2","اختيار3","اختيار4"],"answer":0}]}. رقم عشوائي للتنويع: ${seed}`;
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 14000);
+    const seed1 = Math.floor(Math.random() * 999999);
+    const seed2 = seed1 + 777;
 
     try {
-        const response = await fetch("sk_5hGaXvkkhEeqG3QHqsU8uPyvy6sVM9oe", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${apiKey}`
-            },
-            body: JSON.stringify({
-                model: "openai",
-                messages: [
-                    { role: "system", content: "أنت صانع أسئلة مسابقات محترف باللغة العربية. تلتزم دائماً بإرجاع JSON صحيح فقط." },
-                    { role: "user", content: promptText }
-                ],
-                response_format: { type: "json_object" },
-                seed: seed
-            }),
-            signal: controller.signal
-        });
+        // طلب مجموعتين (10 + 10) في نفس الثانية لسرعة فائقة
+        const results = await Promise.all([
+            qrFetchSingleBatch(topic, 10, apiKey, seed1),
+            qrFetchSingleBatch(topic + " - أسئلة مختلفة تماماً", 10, apiKey, seed2)
+        ]);
 
-        clearTimeout(timeoutId);
-        if (!response.ok) throw new Error("Pollinations API Error: " + response.status);
+        const combined = results[0].concat(results[1]);
+        if (combined.length < 10) throw new Error("Insufficient AI questions");
 
-        const data = await response.json();
-        const rawContent = data.choices[0].message.content;
-        const parsed = JSON.parse(rawContent);
-        const list = parsed.questions || (Array.isArray(parsed) ? parsed : []);
-
-        if (list.length < 10) throw new Error("Not enough AI questions");
-
-        return list.slice(0, QR_TOTAL_QUESTIONS).map(item => {
-            const opts = Array.isArray(item.options) && item.options.length === 4 ? item.options : ["نعم", "لا", "ربما", "غير ذلك"];
-            const ansIdx = (typeof item.answer === 'number' && item.answer >= 0 && item.answer < 4) ? item.answer : 0;
-            const correctText = opts[ansIdx];
-            const shuffledOpts = [...opts].sort(() => Math.random() - 0.5);
-            return {
-                q: item.q,
-                options: shuffledOpts,
-                correctText: correctText
-            };
-        });
+        console.log("✅ تم توليد الأسئلة بالذكاء الاصطناعي بنجاح:", combined.length);
+        return combined.slice(0, QR_TOTAL_QUESTIONS);
     } catch (err) {
-        clearTimeout(timeoutId);
-        console.warn("AI Error, switching to backup questions:", err);
+        console.error("❌ سبب رجوع الذكاء الاصطناعي للاحتياطي:", err);
         return null;
     }
 }
+
 
 
 
