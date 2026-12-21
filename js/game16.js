@@ -21,7 +21,7 @@ let qrGameStarted = false;
 let qrGameFinished = false;
 
 const QR_TOTAL_QUESTIONS = 20;
-const QR_QUESTION_SECONDS = 10;
+const QR_QUESTION_SECONDS = 20;
 const QR_PREFIX = 'LAMETNA_QR_';
 
 
@@ -223,7 +223,8 @@ function qrHostHandleData(conn, data) {
 
         const correctText = qrQuestionsList[qrCurrentIdx].correctText;
         const isCorrect = (data.chosenText === correctText);
-        const earned = isCorrect ? (100 + Math.round(data.remaining * 10)) : 0;
+       const earned = isCorrect ? (100 + Math.round(remaining * 5)) : 0;
+
 
         player.answeredCurrent = true;
         player.score += earned;
