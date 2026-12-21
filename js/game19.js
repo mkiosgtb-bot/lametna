@@ -429,19 +429,26 @@ function ldExecuteMove(pieceIdx) {
         }
     }
 
-    // فحص الفوز الكامل (4 قطع وصلوا)
-       if (player.finished >= 4) {
-        ldGameOver = true;
+       // إعادة حساب عدد القطع الواصلة للنهاية بدقة لكل لاعب من المصفوفة مباشرة
+    ldPlayers.forEach(p => {
+        p.finished = p.pieces.filter(pos => pos === 57).length;
+    });
+
+    // فحص الفوز الكامل (4 قطع وصلوا لمركز الفوز)
+    if (player.finished >= 4) {
         const standings = [...ldPlayers]
             .sort((a, b) => b.finished - a.finished)
-            .map(p => ({ name: p.name, score: p.finished * 25 }));
+            .map(p => ({
+                name: p.name,
+                score: p.finished // يعرض عدد القطع الواصلة (4، 3، إلخ)
+            }));
 
         ldBroadcast({ type: 'WIN_GAME', standings: standings });
-        setTimeout(() => {
-            ldFinishGame(standings);
-        }, 700);
+        ldFinishGame(standings);
         return;
     }
+
+
 
 
     ldPhase = 'ROLL';
@@ -662,16 +669,16 @@ function ldDrawBoard() {
 }
 
 function ldFinishGame(standings) {
-    if (ldGameOver && !ldPeer) return;
     ldGameOver = true;
 
-    if (typeof triggerCelebration === 'function' && standings.length > 0) {
+    if (typeof triggerCelebration === 'function' && standings && standings.length > 0) {
         triggerCelebration(standings[0].name, standings);
     }
 
-    // تأخير قفل الاتصال ثانيتين لضمان وصول الشماريخ لكل اللاعبين (2 أو 3 أو 4)
+    // تأخير قفل الاتصال ثانيتين لضمان وصول الشماريخ لكل اللاعبين
     setTimeout(() => {
         ldCleanup();
     }, 2000);
 }
+
 
