@@ -13,7 +13,8 @@ let crAnimId = null;
 let crSyncInterval = null;
 
 const CR_PREFIX = 'LAMETNA_RACE_';
-const CR_FINISH_DISTANCE = 3500; // مسافة السباق الكاملة
+const CR_FINISH_DISTANCE = 45000; // سباق ملحمي مدته 3 دقايق تقريباً
+
 
 // حالة السباق
 let crRaceActive = false;
@@ -334,22 +335,25 @@ function crUpdatePhysics() {
     if (!crRaceActive || crWinnerDeclared) return;
     crFrameCount++;
 
-    // حساب السرعة الحالية (عادية، تيربو، أو تصادم)
-    let targetSpeed = 7.8;
+    const raceProgress = Math.min(1, crMyDist / CR_FINISH_DISTANCE);
+
+    // 3 مراحل سرعة خلال الـ 3 دقايق
+    let targetSpeed = 8.2 + (raceProgress * 4.5);
     if (crMyStunTimer > 0) {
         crMyStunTimer--;
-        targetSpeed = 2.5;
+        targetSpeed = 3.2;
     } else if (crMyTurboTimer > 0) {
         crMyTurboTimer--;
-        targetSpeed = 12.8;
+        targetSpeed = 14.5 + (raceProgress * 4.0);
     }
 
     crMySpeed += (targetSpeed - crMySpeed) * 0.1;
     crMyDist += crMySpeed * 0.45;
     crRoadOffset = (crRoadOffset + crMySpeed) % 40;
 
-    // توليد عربيات عوائق وعلامات تيربو عشوائياً
-    if (crFrameCount % 38 === 0) {
+    // زيادة كثافة العربيات تدريجياً مع الوقت
+    const spawnRate = raceProgress > 0.66 ? 24 : (raceProgress > 0.33 ? 30 : 36);
+    if (crFrameCount % spawnRate === 0) {
         const lane = Math.floor(Math.random() * 4);
         const colors = ['#f59e0b', '#10b981', '#a855f7', '#e2e8f0'];
         crObstacles.push({
@@ -360,7 +364,8 @@ function crUpdatePhysics() {
         });
     }
 
-    if (crFrameCount % 95 === 0) {
+    // علامات التيربو (⚡) مستمرة طوال الـ 3 دقايق
+    if (crFrameCount % 75 === 0) {
         const lane = Math.floor(Math.random() * 4);
         crPickups.push({ lane: lane, y: -50 });
     }
@@ -400,7 +405,7 @@ function crUpdatePhysics() {
     crUpdateTrackerUI();
 
     // فحص الوصول لخط النهاية
-       if (crMyDist >= CR_FINISH_DISTANCE && !crWinnerDeclared) {
+    if (crMyDist >= CR_FINISH_DISTANCE && !crWinnerDeclared) {
         crWinnerDeclared = true;
         crRaceActive = false;
         if (crConn && crConn.open) {
@@ -412,11 +417,8 @@ function crUpdatePhysics() {
                 loserDist: Math.floor(crOppDist)
             });
         }
-        setTimeout(() => {
-            crFinishRace(crMyName, Math.floor(crMyDist), crOppName, Math.floor(crOppDist));
-        }, 700);
+        crFinishRace(crMyName, Math.floor(crMyDist), crOppName, Math.floor(crOppDist));
     }
-
 }
 
 function crDrawCar(ctx, x, y, mainColor, isGhost = false, hasTurbo = false) {
