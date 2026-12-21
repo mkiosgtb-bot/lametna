@@ -24,6 +24,33 @@ const QR_TOTAL_QUESTIONS = 20;
 const QR_QUESTION_SECONDS = 10;
 const QR_PREFIX = 'LAMETNA_QR_';
 
+
+const QR_HISTORY_KEY = 'lametna_qr_used_questions';
+
+function qrGetUsedHistory() {
+    try {
+        return JSON.parse(localStorage.getItem(QR_HISTORY_KEY) || '[]');
+    } catch (e) {
+        return [];
+    }
+}
+
+function qrSaveToUsedHistory(newQuestionsArray) {
+    let history = qrGetUsedHistory();
+    newQuestionsArray.forEach(item => {
+        const cleanQ = item.q.trim();
+        if (!history.includes(cleanQ)) {
+            history.push(cleanQ);
+        }
+    });
+    // الاحتفاظ بآخر 300 سؤال لمنع امتلاء الذاكرة
+    if (history.length > 300) {
+        history = history.slice(history.length - 300);
+    }
+    localStorage.setItem(QR_HISTORY_KEY, JSON.stringify(history));
+}
+
+
 function qrShowStatus(msg, isError = true) {
     const el = document.getElementById('qrStatusMsg');
     if (!el) return;
@@ -287,10 +314,10 @@ function qrUpdateLobbyUI() {
 // =========================================================
 // 4. توليد 20 سؤال بالذكاء الاصطناعي مع نظام حماية من التأخير
 // =========================================================
-async function qrFetchSingleBatch(topic, count, apiKey, batchSeed) {
-    const promptText = `ألف ${count} أسئلة مسابقات قصيرة وممتعة باللغة العربية في مجال (${topic}). لكل سؤال 4 اختيارات وإجابة واحدة صحيحة. أرجع النتيجة بصيغة JSON Array فقط بدون أي كلام إضافي بهذا الشكل: [{"q":"نص السؤال","options":["اختيار1","اختيار2","اختيار3","اختيار4"],"answer":0}] حيث answer رقم الاختيار الصحيح (0 أو 1 أو 2 أو 3). رقم عشوائي: ${batchSeed}`;
+async function qrFetchSingleBatch(topic, count, apiKey, batchSeed, forbiddenListText) {
+    const promptText = `ألف ${count} أسئلة مسابقات جديدة ومبتكرة وغير تقليدية باللغة العربية في مجال (${topic}). لكل سؤال 4 اختيارات وإجابة واحدة صحيحة. ممنوع تماماً تكرار أو تشابه أي سؤال من هذه القائمة: [${forbiddenListText}]. أرجع النتيجة بصيغة JSON Array فقط بدون أي كلام إضافي بهذا الشكل: [{"q":"نص السؤال","options":["اختيار1","اختيار2","اختيار3","اختيار4"],"answer":0}] حيث answer رقم الاختيار الصحيح (0 أو 1 أو 2 أو 3). رقم عشوائي: ${batchSeed}`;
 
-      const response = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
+     const response = await fetch("https://gen.pollinations.ai/v1/chat/completions", {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
@@ -299,10 +326,10 @@ async function qrFetchSingleBatch(topic, count, apiKey, batchSeed) {
         body: JSON.stringify({
             model: "openai",
             messages: [
-                { role: "system", content: "أنت صانع أسئلة مسابقات عربي. أرجع مصفوفة JSON فقط بدون أي شرح أو مقدمات." },
+                { role: "system", content: "أنت صانع أسئلة مسابقات عربي محترف. تبتكر أسئلة جديدة كلياً وتلتزم بإرجاع JSON Array فقط." },
                 { role: "user", content: promptText }
             ],
-            temperature: 0.9,
+            temperature: 1.0,
             seed: batchSeed
         })
     });
@@ -311,7 +338,6 @@ async function qrFetchSingleBatch(topic, count, apiKey, batchSeed) {
     const data = await response.json();
     const rawContent = data.choices[0].message.content || "";
 
-    // استخراج مصفوفة JSON سواء رجعت مباشرة أو جوه نص
     const jsonMatch = rawContent.match(/\[[\s\S]*\]/);
     if (!jsonMatch) throw new Error("No JSON array found");
 
@@ -324,7 +350,7 @@ async function qrFetchSingleBatch(topic, count, apiKey, batchSeed) {
         const correctText = opts[ansIdx];
         const shuffledOpts = [...opts].sort(() => Math.random() - 0.5);
         return {
-            q: item.q,
+            q: item.q.trim(),
             options: shuffledOpts,
             correctText: correctText
         };
@@ -332,32 +358,39 @@ async function qrFetchSingleBatch(topic, count, apiKey, batchSeed) {
 }
 
 async function qrFetchAIQuestions(topic) {
-    // ⬇️ حط مفتاحك الجديد هنا ⬇️
-    const apiKey = "sk_5hGaXvkkhEeqG3QHqsU8uPyvy6sVM9oe";
+   const apiKey = "sk_5hGaXvkkhEeqG3QHqsU8uPyvy6sVM9oe";
+    const usedHistory = qrGetUsedHistory();
+    // نأخذ آخر 25 سؤالاً من السجل لإبلاغ الذكاء الاصطناعي بتجنبها
+    const forbiddenSample = usedHistory.slice(-25).join(" | ");
 
     const seed1 = Math.floor(Math.random() * 999999);
-    const seed2 = seed1 + 777;
+    const seed2 = seed1 + 888;
 
     try {
-        // طلب مجموعتين (10 + 10) في نفس الثانية لسرعة فائقة
         const results = await Promise.all([
-            qrFetchSingleBatch(topic, 10, apiKey, seed1),
-            qrFetchSingleBatch(topic + " - أسئلة مختلفة تماماً", 10, apiKey, seed2)
+            qrFetchSingleBatch(topic, 12, apiKey, seed1, forbiddenSample),
+            qrFetchSingleBatch(topic + " - معلومات نادرة ومشوقة", 12, apiKey, seed2, forbiddenSample)
         ]);
 
         const combined = results[0].concat(results[1]);
-        if (combined.length < 10) throw new Error("Insufficient AI questions");
+        // تصفية أي سؤال سبق لعبه أو تكرر بين المجموعتين
+        const uniqueQuestions = [];
+        const seenInThisBatch = new Set();
 
-        console.log("✅ تم توليد الأسئلة بالذكاء الاصطناعي بنجاح:", combined.length);
-        return combined.slice(0, QR_TOTAL_QUESTIONS);
+        for (const item of combined) {
+            if (!usedHistory.includes(item.q) && !seenInThisBatch.has(item.q)) {
+                seenInThisBatch.add(item.q);
+                uniqueQuestions.push(item);
+            }
+        }
+
+        if (uniqueQuestions.length < 10) throw new Error("Insufficient unique AI questions");
+        return uniqueQuestions.slice(0, QR_TOTAL_QUESTIONS);
     } catch (err) {
-        console.error("❌ سبب رجوع الذكاء الاصطناعي للاحتياطي:", err);
+        console.warn("AI fallback triggered:", err);
         return null;
     }
 }
-
-
-
 
 async function qrHostStartGame() {
     if (!qrIsHost || Object.keys(qrPlayers).length < 2) return;
@@ -365,7 +398,7 @@ async function qrHostStartGame() {
 
     const startBtn = document.getElementById('qrHostStartBtn');
     startBtn.disabled = true;
-    startBtn.textContent = '🤖 الذكاء الاصطناعي يؤلف 20 سؤال جديد الآن... ⏳';
+    startBtn.textContent = '🤖 الذكاء الاصطناعي يؤلف 20 سؤال جديد حصرياً... ⏳';
 
     qrBroadcast({ type: 'AI_GENERATING' });
 
@@ -374,53 +407,42 @@ async function qrHostStartGame() {
 
     let generated = await qrFetchAIQuestions(selectedTopic);
 
+    // في حالة استخدام البنك الاحتياطي، نستبعد أيضاً كل الأسئلة التي تم لعبها سابقاً
     if (!generated || generated.length < QR_TOTAL_QUESTIONS) {
-        const fallbackPool = [
-            { q: "ما هو أسرع حيوان بري في العالم؟", options: ["الفهد", "الأسد", "الغزال", "النمر"], answer: 0 },
-            { q: "كم عدد قارات العالم؟", options: ["5", "6", "7", "8"], answer: 2 },
-            { q: "ما هو أطول نهر في العالم؟", options: ["الأمازون", "النيل", "الفرات", "المسيسيبي"], answer: 1 },
-            { q: "ما هي عاصمة اليابان؟", options: ["بكين", "طوكيو", "سيول", "بانكوك"], answer: 1 },
-            { q: "كم عدد ألوان قوس قزح؟", options: ["5 ألوان", "6 ألوان", "7 ألوان", "8 ألوان"], answer: 2 },
-            { q: "ما هو الكوكب الملقب بالكوكب الأحمر؟", options: ["الزهرة", "المشتري", "المريخ", "عطارد"], answer: 2 },
-            { q: "كم عدد أيام السنة الكبيسة؟", options: ["364 يوم", "365 يوم", "367 يوم", "366 يوم"], answer: 3 },
-            { q: "ما هي أكبر دولة عربية من حيث المساحة؟", options: ["السعودية", "الجزائر", "مصر", "السودان"], answer: 1 },
-            { q: "ما هو أسرع شيء في الكون؟", options: ["الصوت", "الرياح", "الصاروخ", "الضوء"], answer: 3 },
-            { q: "كم عظمة في جسم الإنسان البالغ؟", options: ["206 عظمة", "250 عظمة", "190 عظمة", "300 عظمة"], answer: 0 },
-            { q: "ما هو أكبر محيط في العالم؟", options: ["المحيط الأطلسي", "المحيط الهندي", "المحيط الهادئ", "المحيط المتجمد"], answer: 2 },
-            { q: "كم عدد أرجل العنكبوت؟", options: ["4 أرجل", "6 أرجل", "10 أرجل", "8 أرجل"], answer: 3 },
-            { q: "ما هو الكوكب الأقرب إلى الشمس؟", options: ["عطارد", "الزهرة", "المريخ", "الأرض"], answer: 0 },
-            { q: "ما هو الكوكب الأكبر حجماً في المجموعة الشمسية؟", options: ["زحل", "نبتون", "المشتري", "أورانوس"], answer: 2 },
-            { q: "كم عدد لاعبي فريق كرة السلة الأساسيين لكل فريق؟", options: ["5 لاعبين", "6 لاعبين", "7 لاعبين", "8 لاعبين"], answer: 0 },
-            { q: "ما هو أصلب معدن طبيعي على وجه الأرض؟", options: ["الذهب", "الألماس", "البلاتين", "التيتانيوم"], answer: 1 },
-            { q: "كم عدد قلوب الأخطبوط؟", options: ["3 قلوب", "قلب واحد", "قلبان", "4 قلوب"], answer: 0 },
-            { q: "ما هو العنصر الكيميائي الذي رمزه Au؟", options: ["الفضة", "الذهب", "النحاس", "الحديد"], answer: 1 },
-            { q: "في أي عام هبط الإنسان على سطح القمر لأول مرة؟", options: ["1965", "1969", "1972", "1959"], answer: 1 },
-            { q: "ما هي أصغر دولة في العالم من حيث المساحة؟", options: ["موناكو", "الفاتيكان", "سان مارينو", "مالطا"], answer: 1 }
-        ];
-
-        const pool = (typeof MIL_QUESTIONS !== 'undefined' && MIL_QUESTIONS.length >= 20)
+        const usedHistory = qrGetUsedHistory();
+        const rawPool = (typeof MIL_QUESTIONS !== 'undefined' && MIL_QUESTIONS.length >= 20)
             ? [...MIL_QUESTIONS]
-            : fallbackPool;
+            : [];
 
-        generated = pool.sort(() => Math.random() - 0.5).slice(0, QR_TOTAL_QUESTIONS).map(item => {
+        let unusedPool = rawPool.filter(item => !usedHistory.includes(item.q.trim()));
+        // إذا انتهت كل أسئلة البنك الاحتياطي، نصفر السجل ونبدأ دورة جديدة
+        if (unusedPool.length < QR_TOTAL_QUESTIONS) {
+            localStorage.removeItem(QR_HISTORY_KEY);
+            unusedPool = rawPool;
+        }
+
+        generated = unusedPool.sort(() => Math.random() - 0.5).slice(0, QR_TOTAL_QUESTIONS).map(item => {
             const correctText = item.options[item.answer];
             const shuffledOpts = [...item.options].sort(() => Math.random() - 0.5);
             return {
-                q: item.q,
+                q: item.q.trim(),
                 options: shuffledOpts,
                 correctText: correctText
             };
         });
     }
 
+    // حفظ الـ 20 سؤال الجديدة في سجل الأسئلة المستخدمة لمنع تكرارها مستقبلاً
+    qrSaveToUsedHistory(generated);
+
     qrQuestionsList = generated;
     qrGameStarted = true;
-        qrGameFinished = false;
-
+    qrGameFinished = false;
     qrCurrentIdx = 0;
 
     qrHostSendNextQuestion();
 }
+
 function qrHostSendNextQuestion() {
     if (qrCurrentIdx >= qrQuestionsList.length) {
         qrGameFinished = true;
