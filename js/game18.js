@@ -13,32 +13,35 @@ let plOppName = 'المنافس';
 let plConn = null;
 let plAnimId = null;
 
+
 const PL_PREFIX = 'LAMETNA_POOL_';
 const PL_W = 340;
 const PL_H = 560;
 const PL_BALL_R = 11;
-const PL_POCKET_R = 20;
-const PL_FRICTION = 0.985;
+const PL_POCKET_R = 24;
+const PL_CUSHION = 18;
+const PL_FRICTION = 0.986;
 
-const PL_POCKETS = [
-    { x: 14, y: 14 },
-    { x: PL_W - 14, y: 14 },
-    { x: 10, y: PL_H / 2 },
-    { x: PL_W - 10, y: PL_H / 2 },
-    { x: 14, y: PL_H - 14 },
-    { x: PL_W - 14, y: PL_H - 14 }
-];
+const PL_POCKETS = new Array(
+    { x: 18, y: 18 },
+    { x: PL_W - 18, y: 18 },
+    { x: 14, y: PL_H / 2 },
+    { x: PL_W - 14, y: PL_H / 2 },
+    { x: 18, y: PL_H - 18 },
+    { x: PL_W - 18, y: PL_H - 18 }
+);
 
-let plBalls = [];
+let plBalls = new Array();
 let plMyTurn = false;
 let plBallsMoving = false;
 let plAimAngle = -Math.PI / 2;
-let plMyGroup = null;   // 'solid' أو 'stripe'
+let plMyGroup = null;
 let plOppGroup = null;
-let plPocketedThisTurn = [];
+let plPocketedThisTurn = new Array();
 let plCuePocketed = false;
 let plEightPocketed = false;
 let plGameOver = false;
+
 
 function plShowStatus(msg, isError = true) {
     const el = document.getElementById('plStatusMsg');
@@ -387,7 +390,7 @@ function plApplyShot(angle, power, isLocalShooter) {
     plUpdateHUD();
 }
 // =========================================================
-// 4. محرك الفيزياء والتصادم وقوانين 8-Ball
+// 4. محرك الفيزياء المحسّن (دخول الكور بسلاسة + تصادم واقعي)
 // =========================================================
 function plUpdatePhysics() {
     if (!plBallsMoving || plGameOver) return;
@@ -402,23 +405,22 @@ function plUpdatePhysics() {
         b.vx *= PL_FRICTION;
         b.vy *= PL_FRICTION;
 
-        if (Math.hypot(b.vx, b.vy) < 0.08) {
+        if (Math.hypot(b.vx, b.vy) < 0.09) {
             b.vx = 0;
             b.vy = 0;
         } else {
             anyMoving = true;
         }
 
-        if (b.x - PL_BALL_R < 16) { b.x = 16 + PL_BALL_R; b.vx *= -0.85; }
-        if (b.x + PL_BALL_R > PL_W - 16) { b.x = PL_W - 16 - PL_BALL_R; b.vx *= -0.85; }
-        if (b.y - PL_BALL_R < 16) { b.y = 16 + PL_BALL_R; b.vy *= -0.85; }
-        if (b.y + PL_BALL_R > PL_H - 16) { b.y = PL_H - 16 - PL_BALL_R; b.vy *= -0.85; }
-
+        // 1. فحص السقوط في الجيوب أولاً (قبل ارتداد الحوائط عشان الكورة متتصدش بره الجيب!)
+        let fellInPocket = false;
         for (const pk of PL_POCKETS) {
-            if (Math.hypot(b.x - pk.x, b.y - pk.y) < PL_POCKET_R) {
+            const distToPocket = Math.hypot(b.x - pk.x, b.y - pk.y);
+            if (distToPocket < PL_POCKET_R) {
                 b.pocketed = true;
                 b.vx = 0;
                 b.vy = 0;
+                fellInPocket = true;
                 if (typeof playSoundEffect === 'function') playSoundEffect('success');
 
                 if (b.type === 'cue') plCuePocketed = true;
@@ -427,8 +429,24 @@ function plUpdatePhysics() {
                 break;
             }
         }
+        if (fellInPocket) continue;
+
+        // 2. ارتداد الحوائط فقط إذا كانت الكورة بعيدة عن فتحات الجيوب
+        const nearCornerY = (b.y < 38 || b.y > PL_H - 38);
+        const nearSidePocketY = Math.abs(b.y - PL_H / 2) < 26;
+        const nearCornerX = (b.x < 38 || b.x > PL_W - 38);
+
+        if (!nearCornerY && !nearSidePocketY) {
+            if (b.x - PL_BALL_R < PL_CUSHION) { b.x = PL_CUSHION + PL_BALL_R; b.vx *= -0.86; }
+            if (b.x + PL_BALL_R > PL_W - PL_CUSHION) { b.x = PL_W - PL_CUSHION - PL_BALL_R; b.vx *= -0.86; }
+        }
+        if (!nearCornerX) {
+            if (b.y - PL_BALL_R < PL_CUSHION) { b.y = PL_CUSHION + PL_BALL_R; b.vy *= -0.86; }
+            if (b.y + PL_BALL_R > PL_H - PL_CUSHION) { b.y = PL_H - PL_CUSHION - PL_BALL_R; b.vy *= -0.86; }
+        }
     }
 
+    // 3. تصادم الكور ببعضها
     for (let i = 0; i < plBalls.length; i++) {
         for (let j = i + 1; j < plBalls.length; j++) {
             const b1 = plBalls[i];
@@ -454,12 +472,12 @@ function plUpdatePhysics() {
                 const dot = dvx * nx + dvy * ny;
 
                 if (dot < 0) {
-                    const impulse = dot * 0.94;
+                    const impulse = dot * 0.95;
                     b1.vx += impulse * nx;
                     b1.vy += impulse * ny;
                     b2.vx -= impulse * nx;
                     b2.vy -= impulse * ny;
-                    if (typeof playTone === 'function') playTone(600, 'sine', 0.03, 0.08);
+                    if (typeof playTone === 'function') playTone(620, 'sine', 0.03, 0.08);
                 }
             }
         }
@@ -530,72 +548,192 @@ function plDrawScene() {
 
     ctx.clearRect(0, 0, PL_W, PL_H);
 
-    ctx.fillStyle = '#065f46';
+    // 1. قماش الجوخ الأخضر بإضاءة احترافية متدرجة
+    const feltGrad = ctx.createRadialGradient(PL_W / 2, PL_H / 2, 30, PL_W / 2, PL_H / 2, PL_H * 0.65);
+    feltGrad.addColorStop(0, '#10b981');
+    feltGrad.addColorStop(0.55, '#059669');
+    feltGrad.addColorStop(1, '#064e3b');
+    ctx.fillStyle = feltGrad;
     ctx.fillRect(0, 0, PL_W, PL_H);
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-    ctx.lineWidth = 2;
+    // 2. حواف الباندات (Cushions) بظل واقعي
+    ctx.fillStyle = '#047857';
+    ctx.fillRect(0, 0, PL_W, PL_CUSHION);
+    ctx.fillRect(0, PL_H - PL_CUSHION, PL_W, PL_CUSHION);
+    ctx.fillRect(0, 0, PL_CUSHION, PL_H);
+    ctx.fillRect(PL_W - PL_CUSHION, 0, PL_CUSHION, PL_H);
+
+    // مسامير التوجيه الذهبية على الحواف
+    ctx.fillStyle = '#fbbf24';
+    const diamondsY = new Array(PL_H * 0.25, PL_H * 0.75);
+    diamondsY.forEach(dy => {
+        ctx.beginPath(); ctx.arc(8, dy, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(PL_W - 8, dy, 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // خط البداية ونقطة الرص
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(16, PL_H - 130);
-    ctx.lineTo(PL_W - 16, PL_H - 130);
+    ctx.moveTo(PL_CUSHION, PL_H - 130);
+    ctx.lineTo(PL_W - PL_CUSHION, PL_H - 130);
     ctx.stroke();
 
-    ctx.fillStyle = '#090d16';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.beginPath();
+    ctx.arc(PL_W / 2, 175, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 3. الجيوب الستة بحلقات معدنية أنيقة
     for (const pk of PL_POCKETS) {
         ctx.beginPath();
-        ctx.arc(pk.x, pk.y, PL_POCKET_R, 0, Math.PI * 2);
+        ctx.arc(pk.x, pk.y, PL_POCKET_R + 3, 0, Math.PI * 2);
+        ctx.fillStyle = '#78350f';
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(pk.x, pk.y, PL_POCKET_R - 2, 0, Math.PI * 2);
+        ctx.fillStyle = '#090d16';
         ctx.fill();
     }
 
+    // 4. رسم الكور بتأثير ثلاثي الأبعاد (ظل + لمعة إضاءة)
     for (const b of plBalls) {
         if (b.pocketed) continue;
 
+        // ظل الكورة على الطاولة
         ctx.beginPath();
-        ctx.arc(b.x, b.y, PL_BALL_R, 0, Math.PI * 2);
-        ctx.fillStyle = b.type === 'stripe' ? '#ffffff' : b.color;
+        ctx.arc(b.x + 2.5, b.y + 3, PL_BALL_R, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
         ctx.fill();
 
+        // جسم الكورة
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, PL_BALL_R, 0, Math.PI * 2);
+        ctx.fillStyle = b.type === 'stripe' ? '#f8fafc' : b.color;
+        ctx.fill();
+
+        // الشريط الملون للكور المخططة
         if (b.type === 'stripe') {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, PL_BALL_R, 0, Math.PI * 2);
+            ctx.clip();
             ctx.fillStyle = b.color;
-            ctx.fillRect(b.x - PL_BALL_R + 2, b.y - 5, (PL_BALL_R - 2) * 2, 10);
+            ctx.fillRect(b.x - PL_BALL_R, b.y - 5.5, PL_BALL_R * 2, 11);
+            ctx.restore();
         }
 
+        // دائرة الرقم
         if (b.id > 0) {
             ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.arc(b.x, b.y, 5, 0, Math.PI * 2);
+            ctx.arc(b.x, b.y, 5.2, 0, Math.PI * 2);
             ctx.fill();
 
-            ctx.fillStyle = '#000000';
+            ctx.fillStyle = '#0f172a';
             ctx.font = 'bold 8px Cairo';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(b.id, b.x, b.y + 0.5);
         }
+
+        // لمعة إضاءة 3D أعلى يسار الكورة
+        const gloss = ctx.createRadialGradient(b.x - 3.5, b.y - 3.5, 0.5, b.x - 3.5, b.y - 3.5, 6);
+        gloss.addColorStop(0, 'rgba(255, 255, 255, 0.75)');
+        gloss.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = gloss;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, PL_BALL_R, 0, Math.PI * 2);
+        ctx.fill();
     }
 
+    // 5. خط التصويب الذكي (Ghost Ball) وعصا البلياردو المتحركة مع القوة
     const cue = plBalls[0];
     if (!plBallsMoving && cue && !cue.pocketed && !plGameOver) {
+        const dx = Math.cos(plAimAngle);
+        const dy = Math.sin(plAimAngle);
+
+        let minDist = 260;
+        let hitBall = null;
+
+        for (const target of plBalls) {
+            if (target.id === 0 || target.pocketed) continue;
+            const toBallX = target.x - cue.x;
+            const toBallY = target.y - cue.y;
+            const proj = toBallX * dx + toBallY * dy;
+            if (proj > 0 && proj < minDist) {
+                const perpSq = (toBallX * toBallX + toBallY * toBallY) - (proj * proj);
+                const minSep = PL_BALL_R * 2;
+                if (perpSq < minSep * minSep) {
+                    const hitDist = proj - Math.sqrt(minSep * minSep - perpSq);
+                    if (hitDist > 0 && hitDist < minDist) {
+                        minDist = hitDist;
+                        hitBall = target;
+                    }
+                }
+            }
+        }
+
+        const endX = cue.x + dx * minDist;
+        const endY = cue.y + dy * minDist;
+
+        // رسم خط النشان
         ctx.save();
-        ctx.strokeStyle = plMyTurn ? 'rgba(251, 191, 36, 0.7)' : 'rgba(255, 255, 255, 0.25)';
+        ctx.strokeStyle = plMyTurn ? 'rgba(251, 191, 36, 0.85)' : 'rgba(255, 255, 255, 0.3)';
         ctx.lineWidth = 2;
-        ctx.setLineDash([6, 6]);
+        ctx.setLineDash([5, 5]);
         ctx.beginPath();
         ctx.moveTo(cue.x, cue.y);
-        ctx.lineTo(cue.x + Math.cos(plAimAngle) * 180, cue.y + Math.sin(plAimAngle) * 180);
+        ctx.lineTo(endX, endY);
         ctx.stroke();
+
+        // رسم دائرة الكورة الشبحية ومؤشر اتجاه الكورة الهدف
+        if (hitBall && plMyTurn) {
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.arc(endX, endY, PL_BALL_R, 0, Math.PI * 2);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.stroke();
+
+            const deflectAngle = Math.atan2(hitBall.y - endY, hitBall.x - endX);
+            ctx.beginPath();
+            ctx.moveTo(hitBall.x, hitBall.y);
+            ctx.lineTo(hitBall.x + Math.cos(deflectAngle) * 45, hitBall.y + Math.sin(deflectAngle) * 45);
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+        }
         ctx.restore();
+
+        // العصا الاحترافية (تنسحب للخلف حسب شريط القوة)
+        const powerVal = Number(document.getElementById('plPowerSlider')?.value || 14);
+        const pullback = 16 + (powerVal - 3) * 1.4;
 
         ctx.save();
         ctx.translate(cue.x, cue.y);
         ctx.rotate(plAimAngle + Math.PI);
-        ctx.fillStyle = '#d97706';
-        ctx.fillRect(18, -3, 120, 6);
+
+        // ظل العصا
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillRect(pullback, 2, 135, 6);
+
+        // خشب العصا المتدرج
+        const cueGrad = ctx.createLinearGradient(pullback, 0, pullback + 135, 0);
+        cueGrad.addColorStop(0, '#fef3c7');
+        cueGrad.addColorStop(0.45, '#d97706');
+        cueGrad.addColorStop(0.5, '#1e293b');
+        cueGrad.addColorStop(1, '#451a03');
+        ctx.fillStyle = cueGrad;
+        ctx.fillRect(pullback, -3.5, 135, 7);
+
+        // رأس العصا الأزرق
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(18, -3, 6, 6);
+        ctx.fillRect(pullback, -3.5, 5, 7);
         ctx.restore();
     }
 }
+
 
 function plLoop() {
     plUpdatePhysics();
