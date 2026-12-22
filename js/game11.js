@@ -190,17 +190,19 @@ function crushInit() {
 // تجربة تحميل الصورة بصيغة jpg ثم png ثم webp تلقائياً
 function crushHandleImgError(imgEl, num) {
     const step = Number(imgEl.dataset.step || 0);
-    if (step === 0) {
-        imgEl.dataset.step = 1;
-        imgEl.src = `images/${num}.png`;
-    } else if (step === 1) {
-        imgEl.dataset.step = 2;
-        imgEl.src = `images/${num}.webp`;
-    } else if (step === 2) {
-        imgEl.dataset.step = 3;
-        imgEl.src = `images/${num}.jpeg`;
+    const paths = [
+        `images/${num}.png`,
+        `images/${num}.PNG`,
+        `images/${num}.JPG`,
+        `images/${num}.webp`,
+        `images/${num}.jpeg`
+    ];
+    if (step < paths.length) {
+        imgEl.dataset.step = step + 1;
+        imgEl.src = paths[step];
     }
 }
+
 function crushLoadLevel(idx) {
     const level = CRUSH_ALL_LEVELS[idx];
     crushSolvedWords = [];
